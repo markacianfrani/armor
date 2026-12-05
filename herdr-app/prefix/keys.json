@@ -1,0 +1,11 @@
+{
+  "global": {
+    "ctrl-space": "mod.open:prefix"
+  },
+  "terminal": {
+    "ctrl-space": "mod.open:prefix"
+  },
+  "mod:prefix": {
+    "ctrl-space": "prefix.send-prefix"
+  }
+}

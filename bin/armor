@@ -31,6 +31,7 @@ usage: armor <command>
 commands:
   init    Install the global CLI and link shared config
   update  Pull latest repo changes, then relink shared config
+  herdr   Pass-through to herdr-app/herdr-mods.sh (list, <mod>, --update, --sync, --remove)
   doctor  Print install and repo diagnostics
 EOF
 }
@@ -87,6 +88,9 @@ update_repo() {
   echo "armor update: pulling latest changes in $REPO_DIR"
   git -C "$REPO_DIR" pull --ff-only
   "$REPO_DIR/scripts/link-config.sh"
+  if [ -x "$REPO_DIR/herdr-app/herdr-mods.sh" ]; then
+    "$REPO_DIR/herdr-app/herdr-mods.sh" --sync
+  fi
 }
 
 doctor() {
@@ -140,6 +144,10 @@ case "${1:-}" in
     ;;
   update)
     update_repo
+    ;;
+  herdr)
+    shift
+    exec "$REPO_DIR/herdr-app/herdr-mods.sh" "$@"
     ;;
   doctor)
     doctor

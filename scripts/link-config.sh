@@ -216,6 +216,13 @@ link_md_dir "$COMMANDS_DIR" "${SHARED_COMMAND_TARGETS[@]}" "${CLAUDE_COMMAND_TAR
 link_skill_dir "$SKILLS_DIR" "${SHARED_SKILL_TARGETS[@]}" "${CLAUDE_SKILL_TARGETS[@]}"
 link_extensions "$EXTENSIONS_DIR" "${PI_EXTENSION_TARGETS[@]}"
 
+# Herdr app mods are copies, not links: the script refreshes installed copies
+# from the source folder. Failures here (e.g. no Herdr home yet) must not fail
+# the relink, so report and move on.
+if [ -x "$REPO_DIR/herdr-app/herdr-mods.sh" ]; then
+  "$REPO_DIR/herdr-app/herdr-mods.sh" --sync || echo "armor config: herdr-app --sync failed" >&2
+fi
+
 # OpenCode compatibility alias in shared commands
 mkdir -p "$HOME/.agents/commands"
 if [ -f "$COMMANDS_DIR/review.md" ]; then

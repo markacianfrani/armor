@@ -25,6 +25,8 @@ on:
       - "agents/**"
       - "commands/**"
       - "skills/**"
+      - "extensions/**"
+      - "herdr-app/**"
       - "bin/**"
       - "scripts/**"
       - "package.json"

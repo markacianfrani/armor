@@ -13,6 +13,7 @@ Shared coding harness config for:
 - `commands/` — shared command definitions
 - `skills/` — shared skills
 - `extensions/` — pi extensions
+- `herdr-app/` — Herdr app mods (launcher, prefix) and their installer
 
 ## Init
 
@@ -39,7 +40,8 @@ export PATH="$HOME/.local/bin:$PATH"
 
 ```bash
 armor init    # install global CLI + link shared config
-armor update  # git pull --ff-only + relink shared config
+armor update  # git pull --ff-only + relink shared config + install/resync herdr mods
+armor herdr   # pass-through: herdr-app/herdr-mods.sh (list, <mod>, --update, --sync, --remove)
 armor doctor  # print install and repo diagnostics
 ```
 

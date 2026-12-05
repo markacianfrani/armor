@@ -1,0 +1,8 @@
+{
+  "global": {
+    "cmd-k": "mod.open:launcher"
+  },
+  "mod:launcher": {
+    "cmd-k": "launcher.close"
+  }
+}
