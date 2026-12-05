@@ -87,10 +87,9 @@ update_repo() {
 
   echo "armor update: pulling latest changes in $REPO_DIR"
   git -C "$REPO_DIR" pull --ff-only
+  # link-config.sh relinks shared config and then installs/resyncs the herdr
+  # app mods, so `armor init` and `armor update` take the same path.
   "$REPO_DIR/scripts/link-config.sh"
-  if [ -x "$REPO_DIR/herdr-app/herdr-mods.sh" ]; then
-    "$REPO_DIR/herdr-app/herdr-mods.sh" --sync
-  fi
 }
 
 doctor() {
