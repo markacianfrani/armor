@@ -112,9 +112,9 @@ function normalize(json: unknown): UsageWindow[] | null {
 
   // The user's member budget; effective_budget (the layer enforcement
   // blocks on first) is the fallback when no member-scoped budget exists.
-  const budgets = key["budgets"];
+  const { budgets } = key;
   const raw = Array.isArray(budgets)
-    ? budgets.find((b): b is RawBudget => isRecord(b) && b["scope"] === "workspace_default_member")
+    ? budgets.find((budget): budget is RawBudget => isRecord(budget) && budget["scope"] === "workspace_default_member")
     : undefined;
   const window = budgetWindow(raw ?? (isRecord(key["effective_budget"]) ? key["effective_budget"] : {}));
   if (window) {

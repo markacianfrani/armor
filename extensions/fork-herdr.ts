@@ -281,7 +281,7 @@ async function discoverNamingModels(target: LocalModelTarget): Promise<NamingMod
     const data = readList(response, "data");
 
     // Check if the response has a status field (llama.cpp does, oMLX doesn't).
-    const firstItem = data[0];
+    const [firstItem] = data;
     if (firstItem !== undefined && readField(firstItem, "status") !== undefined) {
       // llama.cpp shape: {id, status: {value: "loaded"|"unloaded"}}
       return data.map((item) => ({
@@ -342,7 +342,7 @@ const SMALL_MODEL_HINT = /(?:nano|edge|mini|tiny|\be[24]b\b)/i;
  * and a name is skipped rather than paid for at that price.
  */
 function pickNamingModel(models: NamingModel[], defaultModel?: string): string | undefined {
-  const loaded = models.filter((m) => m.loaded).map((m) => m.id);
+  const loaded = models.filter((model) => model.loaded).map((model) => model.id);
   if (loaded.length === 0) {
     return undefined;
   }
