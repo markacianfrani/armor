@@ -5,8 +5,8 @@
 // Ctrl+Space to the focused terminal. Binds mirror the TUI config.toml this
 // machine used (~/.config/herdr/config.toml, prefix = "ctrl+space").
 
-import { View, div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
+import { View, div } from "gpui-kit";
 import { props, run, hc, focused, theme, closeOverlay, nextCommand, checking } from "herdr";
 
 const PREFIX_LABEL = "Ctrl+Space";
@@ -47,7 +47,8 @@ const ARROWS = [
 
 function digitBinds() {
   const rows = [];
-  for (let i = 1; i <= 9; i++) rows.push([String(i), `Tab ${i}`, "tab.select", { index: i }, false]);
+  for (let i = 1; i <= 9; i++)
+    rows.push([String(i), `Tab ${i}`, "tab.select", { index: i }, false]);
   rows.push(["0", "Tab 10", "tab.select", { index: 10 }, false]);
   return rows;
 }
@@ -78,9 +79,7 @@ export default class Prefix extends View {
   }
 
   entries() {
-    const list = this.full
-      ? [...digitBinds(), ...ARROWS, ...BINDINGS]
-      : BINDINGS;
+    const list = this.full ? [...digitBinds(), ...ARROWS, ...BINDINGS] : BINDINGS;
     return list;
   }
 
@@ -140,7 +139,9 @@ export default class Prefix extends View {
 
   render(cx) {
     const t = theme();
-    let root = div().id("prefix-hint").on_key_down((e, cx2) => this.onKey(e, cx2));
+    let root = div()
+      .id("prefix-hint")
+      .on_key_down((e, cx2) => this.onKey(e, cx2));
     if (this.handle) root = root.track_focus(this.handle);
     return root
       .bg(t.popover)
@@ -150,43 +151,61 @@ export default class Prefix extends View {
       .p(14)
       .size_full()
       .child(
-        v_flex().gap(8).size_full().children([
-          h_flex()
-            .gap(8)
-            .text_size(13)
-            .child(div().text_color(t.accent).child(this.repeating ? "Repeat" : PREFIX_LABEL))
-            .child(
-              div().text_color(t.foreground).child(
-                this.repeating ? `· ${REPEAT_MS} ms to repeat the same key` : "· waiting for a key"
+        v_flex()
+          .gap(8)
+          .size_full()
+          .children([
+            h_flex()
+              .gap(8)
+              .text_size(13)
+              .child(
+                div()
+                  .text_color(t.accent)
+                  .child(this.repeating ? "Repeat" : PREFIX_LABEL),
               )
-            ),
-          div().text_size(11).text_color(t.dim).child("Esc cancel · Ctrl+Space twice sends a literal Ctrl+Space"),
-          v_flex()
-            .gap(6)
-            .mt(4)
-            .text_size(12)
-            .children(
-              this.entries().map((entry) =>
-                h_flex()
-                  .id(`prefix-${entry[0]}`)
-                  .gap(10)
-                  .hover((s) => s.bg(t.raised))
-                  .on_click(() => this.fire(entry, cx))
-                  .child(div().text_color(t.accent).child(entry[0]))
-                  .child(div().text_color(t.foreground).child(entry[1]))
+              .child(
+                div()
+                  .text_color(t.foreground)
                   .child(
-                    entry[4]
-                      ? div().text_color(t.dim).child("repeat")
-                      : div().text_color(t.dim).child("")
-                  )
-              )
-            ),
-          div().mt(4).text_size(11).text_color(t.dim).child(
-            this.full
-              ? "0–9 tabs (0 = 10) · arrows focus panes · ? short list"
-              : "0–9 tabs (0 = 10) · arrows focus panes · ? all bindings"
-          ),
-        ])
+                    this.repeating
+                      ? `· ${REPEAT_MS} ms to repeat the same key`
+                      : "· waiting for a key",
+                  ),
+              ),
+            div()
+              .text_size(11)
+              .text_color(t.dim)
+              .child("Esc cancel · Ctrl+Space twice sends a literal Ctrl+Space"),
+            v_flex()
+              .gap(6)
+              .mt(4)
+              .text_size(12)
+              .children(
+                this.entries().map((entry) =>
+                  h_flex()
+                    .id(`prefix-${entry[0]}`)
+                    .gap(10)
+                    .hover((s) => s.bg(t.raised))
+                    .on_click(() => this.fire(entry, cx))
+                    .child(div().text_color(t.accent).child(entry[0]))
+                    .child(div().text_color(t.foreground).child(entry[1]))
+                    .child(
+                      entry[4]
+                        ? div().text_color(t.dim).child("repeat")
+                        : div().text_color(t.dim).child(""),
+                    ),
+                ),
+              ),
+            div()
+              .mt(4)
+              .text_size(11)
+              .text_color(t.dim)
+              .child(
+                this.full
+                  ? "0–9 tabs (0 = 10) · arrows focus panes · ? short list"
+                  : "0–9 tabs (0 = 10) · arrows focus panes · ? all bindings",
+              ),
+          ]),
       );
   }
 }

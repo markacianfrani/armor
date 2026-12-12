@@ -55,11 +55,30 @@ const POLL_MS = 60_000;
 const ERROR_BACKOFF_MS = 300_000;
 const REQUEST_TIMEOUT_MS = 10_000;
 
-const execFileAsync = promisify(execFile);
+const execFileAsync = promisify(
+  (
+    file: string,
+    args: string[],
+    options: ExecOptions,
+    done: (error: Error | null, stdout: string) => void,
+  ): void => {
+    execFile(file, args, options, done);
+  },
+);
 
 // ── Shape helpers ──
 
-function isObject(value: unknown): value is Record<string, unknown> {
+interface ExecOptions {
+  timeout?: number;
+}
+
+type JsonValue = string | number | boolean | null | JsonValue[] | JsonObject;
+
+interface JsonObject {
+  [key: string]: JsonValue;
+}
+
+function isObject(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null;
 }
 
@@ -118,7 +137,8 @@ function parseCredential(raw: string): Credential | null {
  */
 async function readPiCredential(): Promise<Credential | null> {
   try {
-    const parsed: unknown = JSON.parse(await readFile(join(homedir(), PI_AUTH_PATH), "utf8"));
+    const raw = await readFile(join(homedir(), PI_AUTH_PATH), "utf8");
+    const parsed: unknown = JSON.parse(raw);
     if (!isObject(parsed) || !isObject(parsed["anthropic"])) {
       return null;
     }
@@ -139,7 +159,7 @@ async function readKeychainCredential(): Promise<Credential | null> {
   }
   const account = process.env["USER"] ?? userInfo().username;
   try {
-    const { stdout } = await execFileAsync(
+    const stdout = await execFileAsync(
       "security",
       ["find-generic-password", "-a", account, "-w", "-s", KEYCHAIN_SERVICE],
       { timeout: 5000 },
@@ -152,7 +172,8 @@ async function readKeychainCredential(): Promise<Credential | null> {
 
 async function readFileCredential(): Promise<Credential | null> {
   try {
-    return parseCredential(await readFile(join(homedir(), CREDENTIALS_PATH), "utf8"));
+    const raw = await readFile(join(homedir(), CREDENTIALS_PATH), "utf8");
+    return parseCredential(raw);
   } catch {
     return null;
   }
@@ -168,9 +189,7 @@ async function getCredential(): Promise<Credential | null> {
     return cached.credential;
   }
   const credential =
-    (await readPiCredential()) ??
-    (await readKeychainCredential()) ??
-    (await readFileCredential());
+    (await readPiCredential()) ?? (await readKeychainCredential()) ?? (await readFileCredential());
   if (credential === null) {
     return null;
   }
@@ -227,7 +246,7 @@ function nextMonthStartUtc(now = new Date()): number {
  * suppress the ⧖ countdown, because statusline.ts checks `label` before it
  * checks COUNTDOWN_THRESHOLD.
  */
-function toSpendWindow(utilization: Record<string, unknown>): UsageWindow | null {
+function toSpendWindow(utilization: JsonObject): UsageWindow | null {
   const spend = isObject(utilization["spend"]) ? (utilization["spend"] as RawSpend) : null;
   const extra = isObject(utilization["extra_usage"])
     ? (utilization["extra_usage"] as RawExtraUsage)
@@ -246,7 +265,7 @@ function toSpendWindow(utilization: Record<string, unknown>): UsageWindow | null
   };
 }
 
-function buildWindows(utilization: Record<string, unknown>): UsageWindow[] {
+function buildWindows(utilization: JsonObject): UsageWindow[] {
   const windows: UsageWindow[] = [];
 
   const session = toWindow(utilization["five_hour"], "fraction");

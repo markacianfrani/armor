@@ -212,6 +212,14 @@ function renderLine(state: CallState, ewma: { value: number | null }, now: numbe
 
 // ── Extension ──
 
+function hideWidget(ctx: ExtensionContext): void {
+  ctx.ui.setWidget(WIDGET_KEY, undefined);
+}
+
+function isLlama(ctx: { model?: { provider?: string } }): boolean {
+  return ctx.model?.provider === PROVIDER;
+}
+
 export default function statuslineLlama(pi: ExtensionAPI) {
   let state = newCallState();
   const ewma = { value: null as number | null };
@@ -228,10 +236,6 @@ export default function statuslineLlama(pi: ExtensionAPI) {
     }
   }
 
-  function hideWidget(ctx: ExtensionContext): void {
-    ctx.ui.setWidget(WIDGET_KEY, undefined);
-  }
-
   function restoreSpinner(ctx: ExtensionContext): void {
     if (spinnerSwapped) {
       spinnerSwapped = false;
@@ -243,10 +247,6 @@ export default function statuslineLlama(pi: ExtensionAPI) {
     clearTicker();
     hideWidget(ctx);
     restoreSpinner(ctx);
-  }
-
-  function isLlama(ctx: { model?: { provider?: string } }): boolean {
-    return ctx.model?.provider === PROVIDER;
   }
 
   function tick(ctx: ExtensionContext): void {

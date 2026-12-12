@@ -4,10 +4,10 @@ Herdr app mods, kept here with the rest of my agent config so `armor update`
 refreshes installed copies along with everything else. Each subfolder is one
 mod: its own `main.js`, `mod.json`, and (if it has keys) `keys.json`.
 
-| Mod | What it does | Keys |
-|---|---|---|
-| [launcher](launcher/README.md) | Slack's ⌘K quick switcher: spaces, tabs, agents and actions, with whoever is waiting on you at the top | `⌘K` |
-| [prefix](prefix/README.md) | The old Herdr TUI / tmux prefix: `Ctrl+Space`, then one key | `Ctrl+Space` |
+| Mod                            | What it does                                                                                           | Keys         |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------ | ------------ |
+| [launcher](launcher/README.md) | Slack's ⌘K quick switcher: spaces, tabs, agents and actions, with whoever is waiting on you at the top | `⌘K`         |
+| [prefix](prefix/README.md)     | The old Herdr TUI / tmux prefix: `Ctrl+Space`, then one key                                            | `Ctrl+Space` |
 
 ## How they get installed
 

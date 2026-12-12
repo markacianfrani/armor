@@ -22,16 +22,16 @@ the full list (tabs 0–9, arrows).
 - **Ctrl+Space twice** sends a literal Ctrl+Space to the focused terminal.
 - **Esc** or any unbound key cancels. **?** lists everything.
 
-| Key | Action | | Key | Action |
-|---|---|---|---|---|
-| `c` | New tab | | `C` | New space |
-| `r` | Rename tab | | `R` | Rename space |
-| `k` | Close tab | | `K` | Close space |
-| `n` / `p` | Next / previous tab | | `N` / `P` | Next / previous space |
-| `v` / `h` | Split right / down | | `1`–`9`, `0` | Tab 1–9, 10 |
-| `x` | Close pane | | `←↓↑→` | Focus pane that way |
-| `z` | Zoom pane | | `a` / `W` | Next / previous agent |
-| `[` | Search scrollback | | `d` | Minimize window (detach) |
+| Key       | Action              |     | Key          | Action                   |
+| --------- | ------------------- | --- | ------------ | ------------------------ |
+| `c`       | New tab             |     | `C`          | New space                |
+| `r`       | Rename tab          |     | `R`          | Rename space             |
+| `k`       | Close tab           |     | `K`          | Close space              |
+| `n` / `p` | Next / previous tab |     | `N` / `P`    | Next / previous space    |
+| `v` / `h` | Split right / down  |     | `1`–`9`, `0` | Tab 1–9, 10              |
+| `x`       | Close pane          |     | `←↓↑→`       | Focus pane that way      |
+| `z`       | Zoom pane           |     | `a` / `W`    | Next / previous agent    |
+| `[`       | Search scrollback   |     | `d`          | Minimize window (detach) |
 
 ## Built from
 

@@ -2,16 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/refs/heads/main/npm/oxlint/configuration_schema.json",
   "jsPlugins": ["./quality/index.mjs"],
   "ignorePatterns": ["quality/**"],
-  "plugins": [
-    "eslint",
-    "typescript",
-    "unicorn",
-    "import",
-    "oxc",
-    "promise",
-    "node",
-    "vitest"
-  ],
+  "plugins": ["eslint", "typescript", "unicorn", "import", "oxc", "promise", "node", "vitest"],
   "categories": {
     "correctness": "error",
     "suspicious": "error",
@@ -59,6 +50,7 @@
     "typescript/require-await": "off",
     "typescript/prefer-includes": "off",
     "typescript/prefer-string-starts-ends-with": "off",
+    "no-negated-condition": "off",
     "unicorn/no-lonely-if": "off",
     "unicorn/no-negated-condition": "off",
     "unicorn/no-nested-ternary": "off",
@@ -127,11 +119,7 @@
   },
   "overrides": [
     {
-      "files": [
-        "**/__tests__/**",
-        "**/*.test.ts",
-        "**/*.spec.ts"
-      ],
+      "files": ["**/__tests__/**", "**/*.test.ts", "**/*.spec.ts"],
       "rules": {
         "max-nested-callbacks": "off",
         "max-statements": "off",

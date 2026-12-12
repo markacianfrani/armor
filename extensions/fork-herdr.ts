@@ -32,15 +32,35 @@ interface ForkTarget {
   tabId?: string;
 }
 
+/** Shapes for the untyped JSON that Herdr and the local model servers return. */
+type JsonValue = string | number | boolean | null | JsonValue[] | JsonObject;
+
+interface JsonObject {
+  [key: string]: JsonValue;
+}
+
+function isJsonObject(value: unknown): value is JsonObject {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isJsonValue(value: unknown): value is JsonValue {
+  if (value === null) {
+    return true;
+  }
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    return true;
+  }
+  if (Array.isArray(value)) {
+    return value.every((item) => isJsonValue(item));
+  }
+  return isJsonObject(value);
+}
+
 function shellQuote(value: string): string {
   return `'${value.replaceAll("'", String.raw`'\\''`)}'`;
 }
 
 function findPaneId(value: unknown): string | undefined {
-  if (typeof value !== "object" || value === null) {
-    return undefined;
-  }
-
   if (Array.isArray(value)) {
     for (const item of value) {
       const paneId = findPaneId(item);
@@ -51,7 +71,11 @@ function findPaneId(value: unknown): string | undefined {
     return undefined;
   }
 
-  const paneId: unknown = Reflect.get(value, "pane_id");
+  if (!isJsonObject(value)) {
+    return undefined;
+  }
+
+  const paneId = value["pane_id"];
   if (typeof paneId === "string" && paneId.length > 0) {
     return paneId;
   }
@@ -71,7 +95,7 @@ async function runJsonCommand(
   command: string,
   args: string[],
   cwd: string,
-): Promise<unknown> {
+): Promise<JsonValue | undefined> {
   const result = await pi.exec(command, args, {
     cwd,
     timeout: HERDR_COMMAND_TIMEOUT_MS,
@@ -87,17 +111,22 @@ async function runJsonCommand(
   }
 
   try {
-    return JSON.parse(result.stdout) as unknown;
+    const parsed: unknown = JSON.parse(result.stdout);
+    return isJsonValue(parsed) ? parsed : undefined;
   } catch {
     throw new Error(`${command} returned invalid JSON: ${result.stdout.trim()}`);
   }
 }
 
-function runHerdr(pi: ExtensionAPI, args: string[], cwd: string): Promise<unknown> {
+function runHerdr(pi: ExtensionAPI, args: string[], cwd: string): Promise<JsonValue | undefined> {
   return runJsonCommand(pi, "herdr", args, cwd);
 }
 
-async function requestJson(url: string, init: RequestInit, timeoutMs: number): Promise<unknown> {
+async function requestJson(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+): Promise<JsonValue | undefined> {
   const controller = new AbortController();
   const timer = setTimeout(() => {
     controller.abort();
@@ -107,14 +136,15 @@ async function requestJson(url: string, init: RequestInit, timeoutMs: number): P
     if (!response.ok) {
       throw new Error(`${url} returned HTTP ${response.status}`);
     }
-    return await response.json();
+    const parsed = await response.json();
+    return isJsonValue(parsed) ? parsed : undefined;
   } finally {
     clearTimeout(timer);
   }
 }
 
-function readField(value: unknown, key: string): unknown {
-  return typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
+function readField(value: unknown, key: string): JsonValue | undefined {
+  return isJsonObject(value) ? value[key] : undefined;
 }
 
 function readId(value: unknown, key: string): string | undefined {
@@ -122,7 +152,7 @@ function readId(value: unknown, key: string): string | undefined {
   return typeof field === "string" && field.length > 0 ? field : undefined;
 }
 
-function readList(value: unknown, key: string): unknown[] {
+function readList(value: unknown, key: string): JsonValue[] {
   const field = readField(value, key);
   return Array.isArray(field) ? field : [];
 }
@@ -221,18 +251,19 @@ interface LocalModelTarget {
   apiKey?: string;
 }
 
-function authHeaders(target: LocalModelTarget): Record<string, string> {
-  const headers: Record<string, string> = { "content-type": "application/json" };
+function authHeaders(target: LocalModelTarget): Headers {
+  const headers = new Headers({ "content-type": "application/json" });
   if (target.apiKey !== undefined) {
-    headers["authorization"] = `Bearer ${target.apiKey}`;
+    headers.set("authorization", `Bearer ${target.apiKey}`);
   }
   return headers;
 }
 
-async function readOmlxSettings(): Promise<unknown> {
+async function readOmlxSettings(): Promise<JsonValue | undefined> {
   try {
     const raw = await readFile(join(homedir(), ".omlx", "settings.json"), "utf8");
-    return JSON.parse(raw) as unknown;
+    const parsed: unknown = JSON.parse(raw);
+    return isJsonValue(parsed) ? parsed : undefined;
   } catch {
     // No oMLX install, or a settings file we cannot read: fall back to defaults.
     return undefined;
@@ -247,7 +278,7 @@ async function resolveLocalModelTarget(): Promise<LocalModelTarget> {
   const override = process.env[LOCAL_MODEL_BASE_URL_ENV]?.trim();
   if (override !== undefined && override.length > 0) {
     // Env var set: use it directly, no API key (local servers typically don't need one).
-    return { baseUrl: override.replace(/\/+$/, "") };
+    return { baseUrl: override.replace(/\/+$/u, "") };
   }
 
   // Fall back to oMLX settings.
@@ -255,7 +286,9 @@ async function resolveLocalModelTarget(): Promise<LocalModelTarget> {
   const configuredPort = readField(readField(settings, "server"), "port");
   const port = typeof configuredPort === "number" ? configuredPort : LOCAL_MODEL_DEFAULT_PORT;
   const apiKey = readId(readField(settings, "auth"), "api_key");
-  return apiKey === undefined ? { baseUrl: `http://127.0.0.1:${port}` } : { apiKey, baseUrl: `http://127.0.0.1:${port}` };
+  return apiKey === undefined
+    ? { baseUrl: `http://127.0.0.1:${port}` }
+    : { apiKey, baseUrl: `http://127.0.0.1:${port}` };
 }
 
 /**
@@ -282,7 +315,7 @@ async function discoverNamingModels(target: LocalModelTarget): Promise<NamingMod
 
     // Check if the response has a status field (llama.cpp does, oMLX doesn't).
     const [firstItem] = data;
-    if (firstItem !== undefined && readField(firstItem, "status") !== undefined) {
+    if (data.length > 0 && readField(firstItem, "status") !== undefined) {
       // llama.cpp shape: {id, status: {value: "loaded"|"unloaded"}}
       return data.map((item) => ({
         id: readId(item, "id") ?? "",
@@ -330,8 +363,8 @@ async function discoverNamingModels(target: LocalModelTarget): Promise<NamingMod
 }
 
 /** Speculative-decoding draft weights: loaded, but not chat models. */
-const DRAFT_MODEL_HINT = /dflash/i;
-const SMALL_MODEL_HINT = /(?:nano|edge|mini|tiny|\be[24]b\b)/i;
+const DRAFT_MODEL_HINT = /dflash/iu;
+const SMALL_MODEL_HINT = /(?:nano|edge|mini|tiny|\be[24]b\b)/iu;
 
 /**
  * Pick a namer among the models the local server already holds in memory.
@@ -342,7 +375,7 @@ const SMALL_MODEL_HINT = /(?:nano|edge|mini|tiny|\be[24]b\b)/i;
  * and a name is skipped rather than paid for at that price.
  */
 function pickNamingModel(models: NamingModel[], defaultModel?: string): string | undefined {
-  const loaded = models.filter((model) => model.loaded).map((model) => model.id);
+  const loaded = models.flatMap((model) => (model.loaded ? [model.id] : []));
   if (loaded.length === 0) {
     return undefined;
   }
@@ -374,30 +407,30 @@ const SLUG_STOP_WORDS = new Set(
 );
 
 function cleanInline(text: string): string {
-  return text.replaceAll(/\s+/g, " ").trim();
+  return text.replaceAll(/\s+/gu, " ").trim();
 }
 
 /** Keep a model answer to something a tab can show: one line, a few words. */
 function sanitizeModelName(raw: string): string | undefined {
   const firstLine = raw.split("\n").find((line) => line.trim().length > 0) ?? "";
-  const withoutPrefix = firstLine.replace(/^(?:tab|name)\s*[:=-]\s*/i, "");
-  const stripped = cleanInline(withoutPrefix.replace(/^[\s"'`*_#>-]+/, ""));
-  const trimmed = stripped.replaceAll(/[\s"'`*_#.!?,;:]+$/g, "");
+  const withoutPrefix = firstLine.replace(/^(?:tab|name)\s*[:=-]\s*/iu, "");
+  const stripped = cleanInline(withoutPrefix.replace(/^[\s"'`*_#>-]+/u, ""));
+  const trimmed = stripped.replaceAll(/[\s"'`*_#.!?,;:]+$/gu, "");
   if (trimmed.length === 0) {
     return undefined;
   }
 
   const capped = trimmed.split(" ").slice(0, NAME_MAX_WORDS).join(" ");
   const clipped = capped.length > NAME_MAX_CHARS ? capped.slice(0, NAME_MAX_CHARS).trim() : capped;
-  const cleaned = clipped.replaceAll(/[\s-]+$/g, "");
+  const cleaned = clipped.replaceAll(/[\s-]+$/gu, "");
   return cleaned.length > 0 ? cleaned : undefined;
 }
 
 /** Deterministic fallback: the first few meaningful words of the request. */
 function slugName(request: string, fallback: string): string {
-  const words = request.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  const words = request.toLowerCase().match(/[a-z0-9]+/gu) ?? [];
   const kept = words.filter((word) => !SLUG_STOP_WORDS.has(word)).slice(0, 3);
-  const source = kept.length > 0 ? kept : (fallback.toLowerCase().match(/[a-z0-9]+/g) ?? []);
+  const source = kept.length > 0 ? kept : (fallback.toLowerCase().match(/[a-z0-9]+/gu) ?? []);
   const clipped = source.join(" ").slice(0, NAME_MAX_CHARS).trim();
   return clipped.length > 0 ? clipped : TAB_PLACEHOLDER_LABEL;
 }
@@ -462,7 +495,7 @@ async function resolveTabName(input: { texts: string[]; cwd: string }): Promise<
   try {
     const target = await resolveLocalModelTarget();
     const models = await discoverNamingModels(target);
-    
+
     // Try to get the default model from /v1/models (if available).
     let defaultModel: string | undefined;
     try {
@@ -480,7 +513,7 @@ async function resolveTabName(input: { texts: string[]; cwd: string }): Promise<
     } catch {
       // /v1/models didn't work, no default model.
     }
-    
+
     const model = pickNamingModel(models, defaultModel);
     if (model === undefined) {
       return fallback;
@@ -637,11 +670,11 @@ async function forkIntoHerdrTui(
       ? findTabId(await runHerdr(pi, ["pane", "get", targetPaneId], ctx.cwd))
       : undefined);
 
-  return {
-    host: "tui",
-    paneId: targetPaneId,
-    ...(resolvedTabId === undefined ? {} : { tabId: resolvedTabId }),
-  };
+  const target: ForkTarget = { host: "tui", paneId: targetPaneId };
+  if (resolvedTabId !== undefined) {
+    target.tabId = resolvedTabId;
+  }
+  return target;
 }
 
 interface GuiLocation {
@@ -737,11 +770,11 @@ async function forkIntoHerdrGui(
   );
 
   const tabId = readId(tab, "tab") ?? findTabId(tab);
-  return {
-    host: "gui",
-    paneId: location.paneId,
-    ...(tabId === undefined ? {} : { tabId }),
-  };
+  const target: ForkTarget = { host: "gui", paneId: location.paneId };
+  if (tabId !== undefined) {
+    target.tabId = tabId;
+  }
+  return target;
 }
 
 function forkIntoHerdr(
@@ -778,7 +811,7 @@ function createForkAutocompleteProvider(current: AutocompleteProvider): Autocomp
       const beforeCursor = (lines[cursorLine] ?? "").slice(0, cursorCol);
 
       // Argument completion after "/fork ".
-      const match = /^\/fork\s+(\S*)$/.exec(beforeCursor);
+      const match = /^\/fork\s+(?<query>\S*)$/u.exec(beforeCursor);
       if (match !== null) {
         const [, query] = match;
         const items = FORK_ARGUMENTS.filter((argument) =>
@@ -793,17 +826,19 @@ function createForkAutocompleteProvider(current: AutocompleteProvider): Autocomp
       // Inject full "/fork pane" and "/fork tab" entries into the slash
       // command menu itself (e.g. while typing "/f"), so the Herdr options
       // are discoverable before any completion happens.
-      const fragment = /^\/(\S*)$/.exec(beforeCursor);
+      const fragment = /^\/(?<fragment>\S*)$/u.exec(beforeCursor);
       if (fragment !== null) {
         const builtIn = await current.getSuggestions(lines, cursorLine, cursorCol, options);
         if (builtIn === null || builtIn.prefix === "" || !builtIn.prefix.startsWith("/")) {
           return builtIn;
         }
-        const extra = FORK_ARGUMENTS.map((argument) => ({
-          description: argument.description,
-          label: `fork ${argument.value}`,
-          value: `fork ${argument.value}`,
-        })).filter((item) => item.value.startsWith(fragment[1]));
+        const [, fragmentPrefix] = fragment;
+        const extra = FORK_ARGUMENTS.flatMap((argument) => {
+          const value = `fork ${argument.value}`;
+          return value.startsWith(fragmentPrefix)
+            ? [{ description: argument.description, label: value, value }]
+            : [];
+        });
         if (extra.length === 0) {
           return builtIn;
         }
@@ -829,7 +864,7 @@ function createForkAutocompleteProvider(current: AutocompleteProvider): Autocomp
 }
 
 function forkHerdrExtension(pi: ExtensionAPI): void {
-  const forkModePattern = /^\/fork\s+(pane|tab)$/;
+  const forkModePattern = /^\/fork\s+(?<mode>pane|tab)$/u;
 
   pi.on("input", async (event, ctx) => {
     // Leave bare `/fork` entirely alone: Pi's native command handles it.

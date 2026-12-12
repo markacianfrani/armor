@@ -64,7 +64,13 @@ function asString(value: unknown): string | undefined {
   return typeof value === "string" && value !== "" ? value : undefined;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+type JsonValue = string | number | boolean | null | JsonValue[] | JsonObject;
+
+interface JsonObject {
+  [key: string]: JsonValue;
+}
+
+function isRecord(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null;
 }
 
@@ -114,9 +120,13 @@ function normalize(json: unknown): UsageWindow[] | null {
   // blocks on first) is the fallback when no member-scoped budget exists.
   const { budgets } = key;
   const raw = Array.isArray(budgets)
-    ? budgets.find((budget): budget is RawBudget => isRecord(budget) && budget["scope"] === "workspace_default_member")
+    ? budgets.find(
+        (budget): budget is JsonObject & RawBudget =>
+          isRecord(budget) && budget["scope"] === "workspace_default_member",
+      )
     : undefined;
-  const window = budgetWindow(raw ?? (isRecord(key["effective_budget"]) ? key["effective_budget"] : {}));
+  const effectiveBudget = key["effective_budget"];
+  const window = budgetWindow(raw ?? (isRecord(effectiveBudget) ? effectiveBudget : {}));
   if (window) {
     return [window];
   }

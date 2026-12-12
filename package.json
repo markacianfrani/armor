@@ -10,6 +10,9 @@
   "bin": {
     "armor": "bin/armor"
   },
+  "workspaces": [
+    "packages/*"
+  ],
   "files": [
     "agents",
     "commands",
@@ -20,9 +23,6 @@
     "scripts"
   ],
   "type": "module",
-  "workspaces": [
-    "packages/*"
-  ],
   "exports": {
     "./agents/*": "./agents/*",
     "./commands/*": "./commands/*",
@@ -31,20 +31,25 @@
   "scripts": {
     "link-config": "./scripts/link-config.sh",
     "check": "tsc --noEmit",
-    "lint": "oxlint --tsconfig tsconfig.json --type-aware extensions/",
-    "lint:fix": "oxlint --tsconfig tsconfig.json --type-aware --fix extensions/",
+    "lint": "oxlint --type-aware extensions/",
+    "lint:fix": "oxlint --type-aware --fix extensions/",
     "format": "oxfmt --write .",
-    "format:check": "oxfmt --check ."
+    "format:check": "oxfmt --check .",
+    "knip": "knip",
+    "knip:production": "knip --production",
+    "prepare": "prek install || true"
   },
   "devDependencies": {
+    "@cianfrani/oxlint-config": "workspace:*",
     "@earendil-works/pi-ai": "^0.87.1",
     "@earendil-works/pi-coding-agent": "^0.87.1",
     "@earendil-works/pi-tui": "^0.87.1",
+    "@j178/prek": "^0.6.1",
     "bun-types": "latest",
-    "oxfmt": "^0.43.0",
-    "oxlint": "^1.58.0",
-    "oxlint-tsgolint": "^0.23.0",
-    "typescript": "^6.0.2",
-    "@cianfrani/oxlint-config": "workspace:*"
+    "knip": "^6.55.0",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
+    "tsrs": "7.1.0-rc.3",
+    "typescript": "^7.0.2"
   }
 }

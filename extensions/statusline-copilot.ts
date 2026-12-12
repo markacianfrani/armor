@@ -15,8 +15,14 @@ const PROVIDER = "github-copilot";
 const STATUS_KEY = `usage:${PROVIDER}`;
 const AUTH_PATH = join(homedir(), ".pi", "agent", "auth.json");
 
+type JsonValue = string | number | boolean | null | JsonValue[] | JsonObject;
+
+interface JsonObject {
+  [key: string]: JsonValue;
+}
+
 /** True when value is a non-null object usable as a string-keyed record. */
-function isRecord(value: unknown): value is Record<string, unknown> {
+function isRecord(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null;
 }
 
@@ -63,7 +69,7 @@ async function buildRequest(): Promise<{ url: string; init: RequestInit } | null
 }
 
 /** Read a string property off an unknown object, or undefined if absent/wrong type. */
-function readString(obj: Record<string, unknown>, key: string): string | undefined {
+function readString(obj: JsonObject, key: string): string | undefined {
   const value = obj[key];
   return typeof value === "string" ? value : undefined;
 }

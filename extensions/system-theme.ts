@@ -23,14 +23,41 @@
  */
 
 import { exec } from "node:child_process";
-import { existsSync, statSync, watch } from "node:fs";
+import { watch } from "node:fs";
+import { access, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
-const execAsync = promisify(exec);
+interface ExecOptions {
+  timeout?: number;
+}
+
+/**
+ * Promise form of `exec`, resolving with stdout. Wrapped in a void-returning
+ * arrow so exec's child-process value never lands in promisify's void slot.
+ */
+const execAsync = promisify(
+  (
+    command: string,
+    options: ExecOptions,
+    done: (error: Error | null, stdout: string) => void,
+  ): void => {
+    exec(command, options, done);
+  },
+);
+
+/** Whether `path` exists; `access` signals absence by throwing. */
+async function pathExists(path: string): Promise<boolean> {
+  try {
+    await access(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const { platform } = process;
 const OMARCHY_THEME_DIR = join(homedir(), ".config", "omarchy", "current", "theme");
@@ -77,7 +104,7 @@ async function probeSystemDark(): Promise<boolean | null> {
     // `defaults` reads the preference plist directly: no System Events, no TCC
     // evaluation, ~1ms. Cheap enough to run on every actual change.
     try {
-      const { stdout } = await execAsync("defaults read -g AppleInterfaceStyle", { timeout: 2000 });
+      const stdout = await execAsync("defaults read -g AppleInterfaceStyle", { timeout: 2000 });
       return stdout.trim() === "Dark";
     } catch (error) {
       // The key is simply absent while the system is in light mode.
@@ -86,14 +113,14 @@ async function probeSystemDark(): Promise<boolean | null> {
   }
 
   // Linux: prefer Omarchy, fallback to gsettings
-  if (existsSync(join(OMARCHY_THEME_DIR, "light.mode"))) {
+  if (await pathExists(join(OMARCHY_THEME_DIR, "light.mode"))) {
     return false;
   }
-  if (existsSync(join(OMARCHY_THEME_DIR, "ghostty.conf"))) {
+  if (await pathExists(join(OMARCHY_THEME_DIR, "ghostty.conf"))) {
     return true;
   }
   try {
-    const { stdout } = await execAsync("gsettings get org.gnome.desktop.interface color-scheme");
+    const stdout = await execAsync("gsettings get org.gnome.desktop.interface color-scheme", {});
     return stdout.trim() !== "'prefer-light'";
   } catch {
     return null;
@@ -101,13 +128,14 @@ async function probeSystemDark(): Promise<boolean | null> {
 }
 
 /** Cheap fingerprint of the appearance state; -1 when it cannot be read. */
-function appearanceStamp(): number {
+async function appearanceStamp(): Promise<number> {
   const path =
     platform === "darwin"
       ? join(MAC_PREFS_DIR, MAC_PREFS_FILE)
       : join(OMARCHY_THEME_DIR, "light.mode");
   try {
-    return statSync(path).mtimeMs;
+    const stats = await stat(path);
+    return stats.mtimeMs;
   } catch {
     return -1;
   }
@@ -127,7 +155,7 @@ export default function systemTheme(pi: ExtensionAPI) {
     let currentIsDark = (await probeSystemDark()) ?? true;
     ctx.ui.setTheme(currentIsDark ? pair.dark : pair.light);
 
-    let lastStamp = appearanceStamp();
+    let lastStamp = await appearanceStamp();
 
     const sync = async (): Promise<void> => {
       const next = await probeSystemDark();
@@ -138,8 +166,8 @@ export default function systemTheme(pi: ExtensionAPI) {
       ctx.ui.setTheme(next ? pair.dark : pair.light);
     };
 
-    const check = (): void => {
-      const stamp = appearanceStamp();
+    const check = async (): Promise<void> => {
+      const stamp = await appearanceStamp();
       if (stamp === lastStamp) {
         return;
       }
@@ -151,7 +179,7 @@ export default function systemTheme(pi: ExtensionAPI) {
     // plist by atomic rename, which silently breaks a watch on the file itself.
     const watchTarget = platform === "darwin" ? MAC_PREFS_DIR : OMARCHY_THEME_DIR;
     const watchFilter = platform === "darwin" ? MAC_PREFS_FILE : null;
-    if (existsSync(watchTarget)) {
+    if (await pathExists(watchTarget)) {
       try {
         watcher = watch(watchTarget, { persistent: false }, (_eventName, filename) => {
           if (watchFilter !== null && String(filename) !== watchFilter) {
@@ -162,7 +190,7 @@ export default function systemTheme(pi: ExtensionAPI) {
           }
           debounceId = setTimeout(() => {
             debounceId = null;
-            check();
+            void check();
           }, DEBOUNCE_MS);
         });
       } catch {
@@ -171,7 +199,9 @@ export default function systemTheme(pi: ExtensionAPI) {
     }
 
     // Safety net for missed events; costs one stat() and spawns nothing.
-    intervalId = setInterval(check, DETECT_INTERVAL_MS);
+    intervalId = setInterval(() => {
+      void check();
+    }, DETECT_INTERVAL_MS);
   });
 
   pi.on("session_shutdown", () => {

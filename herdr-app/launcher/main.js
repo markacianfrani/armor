@@ -8,8 +8,8 @@
 // mode and a second Esc closes. What gets listed is rows.js (pure, tested); this
 // file is the state and the paint.
 
-import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
+import { View, div, svg, image } from "gpui-kit";
 import {
   agents,
   checking,
@@ -24,6 +24,7 @@ import {
   spaces,
   theme,
 } from "herdr";
+
 import { buildRows, items, pruneRecents, remembers, touchRecents } from "./rows.js";
 
 const H_HEAD = 28;
@@ -113,7 +114,8 @@ export default class Launcher extends View {
   go(item, cx) {
     if (!item) return;
     // Only places are remembered; running an action leaves the list alone.
-    if (remembers(item)) setShared(RECENT_KEY, touchRecents(shared(RECENT_KEY) ?? [], item, this.all()));
+    if (remembers(item))
+      setShared(RECENT_KEY, touchRecents(shared(RECENT_KEY) ?? [], item, this.all()));
     this.close();
     run(item.command, item.args ?? {});
   }
@@ -274,7 +276,14 @@ export default class Launcher extends View {
       .overflow_hidden()
       .text_color(t.foreground)
       .when(weight, (el) => el.font_semibold())
-      .children(parts.map((p) => div().flex_none().when(p.m, (d) => d.text_color(t.accent)).child(p.text)));
+      .children(
+        parts.map((p) =>
+          div()
+            .flex_none()
+            .when(p.m, (d) => d.text_color(t.accent))
+            .child(p.text),
+        ),
+      );
   }
 
   render(cx) {
@@ -302,7 +311,8 @@ export default class Launcher extends View {
     const si = rows.findIndex((r) => r.kind === "item" && r.item === sel);
     if (si >= 0) {
       if (tops[si] < this.scroll) this.scroll = tops[si];
-      if (tops[si] + heights[si] > this.scroll + height) this.scroll = tops[si] + heights[si] - height;
+      if (tops[si] + heights[si] > this.scroll + height)
+        this.scroll = tops[si] + heights[si] - height;
     }
     const topOf = (item) => tops[rows.findIndex((r) => r.kind === "item" && r.item === item)];
 
@@ -319,36 +329,44 @@ export default class Launcher extends View {
       }
       const item = r.item;
       const on = item === sel;
-      return h_flex()
-        .id(`ln-${item.id}`)
-        .px(8)
-        .h(H_ITEM)
-        .gap(10)
-        .items_center()
-        // Rows are dense and touch: a radius here reads as a bubble, not a
-        // corner. Keep the rounding on the dialog, glyphs and badges instead.
-        .text_size(13.5)
-        .cursor_pointer()
-        .when(on, (el) => el.bg(t.selection))
-        .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
-        .on_click((_e, cx) => this.go(item, cx))
-        .child(this.glyph(t, item))
-        .child(this.name(t, item, r.hits))
-        .when(Boolean(item.badge), (el) =>
-          el.child(
-            div()
-              .flex_none()
-              .rounded(4)
-              .px(5)
-              .py(1)
-              .text_size(10)
-              .text_color(t[item.data.status] ?? t.dim)
-              .child(item.badge),
-          ),
-        )
-        .when(Boolean(item.hint), (el) =>
-          el.child(div().flex_none().text_size(11.5).text_color(on ? t.muted : t.dim).child(item.hint)),
-        );
+      return (
+        h_flex()
+          .id(`ln-${item.id}`)
+          .px(8)
+          .h(H_ITEM)
+          .gap(10)
+          .items_center()
+          // Rows are dense and touch: a radius here reads as a bubble, not a
+          // corner. Keep the rounding on the dialog, glyphs and badges instead.
+          .text_size(13.5)
+          .cursor_pointer()
+          .when(on, (el) => el.bg(t.selection))
+          .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
+          .on_click((_e, cx) => this.go(item, cx))
+          .child(this.glyph(t, item))
+          .child(this.name(t, item, r.hits))
+          .when(Boolean(item.badge), (el) =>
+            el.child(
+              div()
+                .flex_none()
+                .rounded(4)
+                .px(5)
+                .py(1)
+                .text_size(10)
+                .text_color(t[item.data.status] ?? t.dim)
+                .child(item.badge),
+            ),
+          )
+          .when(Boolean(item.hint), (el) =>
+            el.child(
+              div()
+                .flex_none()
+                .text_size(11.5)
+                .text_color(on ? t.muted : t.dim)
+                .child(item.hint),
+            ),
+          )
+      );
     };
 
     const place = (el, i) =>
@@ -360,35 +378,52 @@ export default class Launcher extends View {
             .top(tops[i] - this.scroll)
             .bottom(height - (tops[i] + heights[i] - this.scroll))
         : el;
-    const visible = (i) => !scrolls || (tops[i] + heights[i] > this.scroll && tops[i] < this.scroll + height);
+    const visible = (i) =>
+      !scrolls || (tops[i] + heights[i] > this.scroll && tops[i] < this.scroll + height);
 
-    return v_flex()
-      .id("launcher")
-      .track_focus(this.handle)
-      .size_full()
-      .min_h(0)
-      // Herdr's dialog frame rounds its own background, and this surface used to
-      // paint a second, square one over it. Clip to the same corner so the edge
-      // is one clean curve instead of two anti-aliased shapes fighting.
-      .rounded(12)
-      .overflow_hidden()
-      .bg(t.popover)
-      .on_key_down((e, cx) => this.key(e, cx, pickable.length))
-      .child(
-        h_flex()
-          .h(52)
-          .flex_none()
-          .px(14)
-          .gap(10)
-          .items_center()
-          .border_b(1)
-          .border_color(t.border)
-          .child(svg("mods/workspace-chrome/search.svg").size(16).flex_none().text_color(t.dim))
-          .child(Input.new(this.input).flex_1().h_full().text_size(15).text_color(t.foreground))
-          .when(this.mode === "nav", (el) =>
-            el.child(
+    return (
+      v_flex()
+        .id("launcher")
+        .track_focus(this.handle)
+        .size_full()
+        .min_h(0)
+        // Herdr's dialog frame rounds its own background, and this surface used to
+        // paint a second, square one over it. Clip to the same corner so the edge
+        // is one clean curve instead of two anti-aliased shapes fighting.
+        .rounded(12)
+        .overflow_hidden()
+        .bg(t.popover)
+        .on_key_down((e, cx) => this.key(e, cx, pickable.length))
+        .child(
+          h_flex()
+            .h(52)
+            .flex_none()
+            .px(14)
+            .gap(10)
+            .items_center()
+            .border_b(1)
+            .border_color(t.border)
+            .child(svg("mods/workspace-chrome/search.svg").size(16).flex_none().text_color(t.dim))
+            .child(Input.new(this.input).flex_1().h_full().text_size(15).text_color(t.foreground))
+            .when(this.mode === "nav", (el) =>
+              el.child(
+                div()
+                  .id("ln-slash")
+                  .flex_none()
+                  .px(6)
+                  .py(2)
+                  .rounded(5)
+                  .text_size(10.5)
+                  .text_color(t.dim)
+                  .cursor_pointer()
+                  .hover((s) => s.bg(t.hover).text_color(t.foreground))
+                  .on_click((_e, cx) => this.startSearch(cx))
+                  .child("/"),
+              ),
+            )
+            .child(
               div()
-                .id("ln-slash")
+                .id("ln-esc")
                 .flex_none()
                 .px(6)
                 .py(2)
@@ -397,73 +432,64 @@ export default class Launcher extends View {
                 .text_color(t.dim)
                 .cursor_pointer()
                 .hover((s) => s.bg(t.hover).text_color(t.foreground))
-                .on_click((_e, cx) => this.startSearch(cx))
-                .child("/"),
+                .on_click((_e, cx) => (this.mode === "search" ? this.endSearch(cx) : this.close()))
+                .child("esc"),
             ),
-          )
-          .child(
-            div()
-              .id("ln-esc")
-              .flex_none()
-              .px(6)
-              .py(2)
-              .rounded(5)
-              .text_size(10.5)
-              .text_color(t.dim)
-              .cursor_pointer()
-              .hover((s) => s.bg(t.hover).text_color(t.foreground))
-              .on_click((_e, cx) => (this.mode === "search" ? this.endSearch(cx) : this.close()))
-              .child("esc"),
-          ),
-      )
-      .child(
-        v_flex()
-          .id("ln-list")
-          .flex_1()
-          .min_h(0)
-          .px(6)
-          .overflow_hidden()
-          .on_size_change((size, cx) => {
-            this.listHeight = size.height;
-            cx.notify();
-          })
-          .on_scroll_wheel((e, cx) => {
-            if (!scrolls) return;
-            this.scroll = Math.max(0, Math.min(this.scroll - e.delta.y, maxScroll));
-            // The selection follows the wheel, so the next frame doesn't scroll back to it.
-            while (this.at < pickable.length - 1 && topOf(pickable[this.at]) < this.scroll) this.at++;
-            while (this.at > 0 && topOf(pickable[this.at]) + H_ITEM > this.scroll + height) this.at--;
-            cx.notify();
-          })
-          .when(!pickable.length, (el) =>
-            el.items_center().justify_center().child(
-              div()
-                .text_size(12.5)
-                .text_color(t.dim)
-                .child(`No matches for “${this.input.value().trim()}”`),
-            ),
-          )
-          .children(rows.map((r, i) => (visible(i) ? place(row(r), i) : null)).filter(Boolean)),
-      )
-      .child(
-        h_flex()
-          .h(30)
-          .flex_none()
-          .px(14)
-          .items_center()
-          .justify_between()
-          .border_t(1)
-          .border_color(t.border)
-          .text_size(11)
-          .text_color(t.dim)
-          .child(
-            div().child(
-              this.mode === "search"
-                ? "↑↓ move · enter open · esc normal"
-                : "j/k move · / search · enter open · esc close",
-            ),
-          )
-          .child(div().child(pickable.length ? String(pickable.length) : "")),
-      );
+        )
+        .child(
+          v_flex()
+            .id("ln-list")
+            .flex_1()
+            .min_h(0)
+            .px(6)
+            .overflow_hidden()
+            .on_size_change((size, cx) => {
+              this.listHeight = size.height;
+              cx.notify();
+            })
+            .on_scroll_wheel((e, cx) => {
+              if (!scrolls) return;
+              this.scroll = Math.max(0, Math.min(this.scroll - e.delta.y, maxScroll));
+              // The selection follows the wheel, so the next frame doesn't scroll back to it.
+              while (this.at < pickable.length - 1 && topOf(pickable[this.at]) < this.scroll)
+                this.at++;
+              while (this.at > 0 && topOf(pickable[this.at]) + H_ITEM > this.scroll + height)
+                this.at--;
+              cx.notify();
+            })
+            .when(!pickable.length, (el) =>
+              el
+                .items_center()
+                .justify_center()
+                .child(
+                  div()
+                    .text_size(12.5)
+                    .text_color(t.dim)
+                    .child(`No matches for “${this.input.value().trim()}”`),
+                ),
+            )
+            .children(rows.map((r, i) => (visible(i) ? place(row(r), i) : null)).filter(Boolean)),
+        )
+        .child(
+          h_flex()
+            .h(30)
+            .flex_none()
+            .px(14)
+            .items_center()
+            .justify_between()
+            .border_t(1)
+            .border_color(t.border)
+            .text_size(11)
+            .text_color(t.dim)
+            .child(
+              div().child(
+                this.mode === "search"
+                  ? "↑↓ move · enter open · esc normal"
+                  : "j/k move · / search · enter open · esc close",
+              ),
+            )
+            .child(div().child(pickable.length ? String(pickable.length) : "")),
+        )
+    );
   }
 }

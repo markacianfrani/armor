@@ -1,5 +1,6 @@
-import { test } from "node:test";
 import assert from "node:assert/strict";
+import { test } from "node:test";
+
 import { score, rank } from "../launcher/fuzzy.js";
 
 const hitsOf = (q, t) => score(q, t)?.hits;
@@ -54,21 +55,30 @@ test("rank drops non-matches, keeps input order on ties, and puts name matches f
     { name: "Settings", hint: "" },
   ];
   const got = rank("tab", items);
-  assert.ok(!got.some((r) => r.item.name === "Settings"), "Settings doesn't match \"tab\"");
+  assert.ok(!got.some((r) => r.item.name === "Settings"), 'Settings doesn\'t match "tab"');
   const names = got.map((r) => r.item.name);
   assert.equal(names[0], "Tabs", "a name prefix comes first");
   assert.deepEqual(names.slice(0, 2).sort(), ["New tab", "Tabs"], "name matches lead");
   assert.deepEqual(names.slice(2).sort(), ["Spaces", "Tokens"], "hint-only matches follow");
 
   const tie = rank("", items).map((r) => r.item.name);
-  assert.deepEqual(tie, items.map((i) => i.name));
+  assert.deepEqual(
+    tie,
+    items.map((i) => i.name),
+  );
 });
 
 test("rank returns hits only for a name match", () => {
-  const [best] = rank("tabs", [{ name: "Tabs", hint: "x" }, { name: "x", hint: "tabs" }]);
+  const [best] = rank("tabs", [
+    { name: "Tabs", hint: "x" },
+    { name: "x", hint: "tabs" },
+  ]);
   assert.equal(best.item.name, "Tabs");
   assert.deepEqual(best.hits, [0, 1, 2, 3]);
-  const [, second] = rank("tabs", [{ name: "Tabs", hint: "x" }, { name: "x", hint: "tabs" }]);
+  const [, second] = rank("tabs", [
+    { name: "Tabs", hint: "x" },
+    { name: "x", hint: "tabs" },
+  ]);
   assert.deepEqual(second.hits, []);
 });
 

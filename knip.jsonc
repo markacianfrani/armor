@@ -1,0 +1,25 @@
+{
+  // This repo is a collection of independently loaded entry points, not a
+  // package with an import graph, so Knip's defaults report every entry file
+  // as unused. Tune from that shape only; no broad `ignore` patterns.
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  "workspaces": {
+    ".": {
+      // Loaded by the pi coding agent (symlinked by scripts/link-config.sh), not imported.
+      "entry": [
+        "extensions/*.ts",
+        // Standalone Herdr apps and their tests.
+        "herdr-app/launcher/*.js",
+        "herdr-app/prefix/*.js",
+        "herdr-app/test/*.mjs",
+      ],
+      "project": ["extensions/**", "herdr-app/**", "scripts/**"],
+      // tsrs: the type-aware lint backend. oxlint auto-detects it; nothing imports it.
+      // gpui-* and herdr: provided by the Herdr runtime the herdr-app scripts run in.
+      "ignoreDependencies": ["tsrs", "gpui-kit", "gpui-base", "herdr"],
+    },
+    // A separate skill package with its own manifest and install. Listed
+    // explicitly so Knip resolves its dependencies from its own package.json.
+    "skills/web-fetch": {},
+  },
+}

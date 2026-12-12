@@ -51,7 +51,7 @@ const WEB_SEARCH_TOOL_TYPE = "web_search";
 // example Type.Literal(false) becomes `{ type: "boolean", enum: [false] }`).
 // Pi validates tool arguments locally after the model calls a tool, so for the
 // provider-facing schema we can safely widen those literals to their base type.
-const GEMINI_MODEL_PATTERN = /(?:^|[/:])gemini[-/:]/i;
+const GEMINI_MODEL_PATTERN = /(?:^|[/:])gemini[-/:]/iu;
 
 interface LlmGatewayModel {
   id?: unknown;
@@ -72,7 +72,7 @@ interface LlmGatewayModel {
     web_search?: unknown;
   };
   context_length?: unknown;
-  per_request_limits?: Record<string, unknown>;
+  per_request_limits?: JsonObject;
   supported_parameters?: unknown;
   deprecated_at?: unknown;
   deactivated_at?: unknown;
@@ -105,7 +105,7 @@ const FALLBACK_MODELS: ProviderModelConfig[] = [
 ];
 
 function baseUrl(): string {
-  const configured = process.env[BASE_URL_ENV]?.replace(/\/+$/, "");
+  const configured = process.env[BASE_URL_ENV]?.replace(/\/+$/u, "");
   return configured === undefined || configured === "" ? DEFAULT_BASE_URL : configured;
 }
 
@@ -121,7 +121,13 @@ function authKeyFromEnv(): string | undefined {
   return process.env[LEGACY_API_KEY_ENV];
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+type JsonValue = string | number | boolean | null | JsonValue[] | JsonObject;
+
+interface JsonObject {
+  [key: string]: JsonValue;
+}
+
+function isRecord(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null;
 }
 
@@ -133,15 +139,15 @@ function isGeminiModelId(modelId: string): boolean {
   return GEMINI_MODEL_PATTERN.test(modelId);
 }
 
-function sanitizeSchemaForGemini(value: unknown): unknown {
+function sanitizeSchemaForGemini(value: JsonValue): JsonValue {
   if (Array.isArray(value)) {
     return value.map((item) => sanitizeSchemaForGemini(item));
   }
-  if (!isRecord(value)) {
+  if (typeof value !== "object" || value === null) {
     return value;
   }
 
-  const sanitized: Record<string, unknown> = {};
+  const sanitized: JsonObject = {};
   for (const [key, child] of Object.entries(value)) {
     if (key === "enum" && Array.isArray(child)) {
       const stringValues = child.filter((item): item is string => typeof item === "string");
@@ -163,11 +169,7 @@ function sanitizeToolsForGemini(payload: unknown): void {
   }
 
   for (const tool of payload["tools"]) {
-    if (
-      isRecord(tool) &&
-      isRecord(tool["function"]) &&
-      tool["function"]["parameters"] !== undefined
-    ) {
+    if (isRecord(tool) && isRecord(tool["function"]) && "parameters" in tool["function"]) {
       tool["function"]["parameters"] = sanitizeSchemaForGemini(tool["function"]["parameters"]);
     }
   }
@@ -391,7 +393,7 @@ function parsePositiveInteger(value: unknown): number | undefined {
   return Math.floor(value);
 }
 
-function parseMaxTokens(limits: Record<string, unknown> | undefined): number | undefined {
+function parseMaxTokens(limits: JsonObject | undefined): number | undefined {
   if (!limits) {
     return undefined;
   }
@@ -556,11 +558,11 @@ export default async function llmGateway(pi: ExtensionAPI): Promise<void> {
 
   pi.on("before_provider_request", (event, ctx) => {
     const { model } = ctx;
+    const { payload } = event;
     if (!model || model.provider !== PROVIDER) {
-      return;
+      return payload;
     }
 
-    const { payload } = event;
     let modified = false;
     if (isGeminiModelId(model.id)) {
       sanitizeToolsForGemini(payload);

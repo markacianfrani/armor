@@ -158,7 +158,7 @@ function renderWindow(window: UsageWindow, barWidth: number): string {
     const color = contextColor(pct);
     const filled = Math.round((pct / 100) * barWidth);
     const bar = fg(color, "█".repeat(filled)) + fg(DIM, "░".repeat(barWidth - filled));
-    return bar + fg(DIM, " " + window.label);
+    return bar + fg(DIM, ` ${window.label}`);
   }
 
   // Bar-only mode (no label)
@@ -224,12 +224,22 @@ function renderUsageSegment(data: UsageData, maxWidth: number): string {
   return "";
 }
 
-function readProp(target: object, key: string): unknown {
-  return Reflect.get(target, key);
+type JsonValue = string | number | boolean | null | JsonValue[] | JsonObject;
+
+interface JsonObject {
+  [key: string]: JsonValue;
+}
+
+function isJsonObject(value: unknown): value is JsonObject {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readProp(target: JsonObject, key: string): JsonValue | undefined {
+  return target[key];
 }
 
 function isUsageWindow(value: unknown): value is UsageWindow {
-  if (typeof value !== "object" || value === null) {
+  if (!isJsonObject(value)) {
     return false;
   }
   const usedPercent = readProp(value, "usedPercent");
@@ -249,7 +259,7 @@ function parseUsageData(value: string): UsageData | undefined {
     return undefined;
   }
 
-  if (typeof parsed !== "object" || parsed === null) {
+  if (!isJsonObject(parsed)) {
     return undefined;
   }
 
@@ -325,10 +335,9 @@ function renderRight(
 
   // The router segment shares the dim treatment of the model. It gets a fixed share of the bar,
   // not a fraction: lane names and reasons are short, and `heavy · decision 54% · $0.42` fits.
-  const segmentText =
-    segment === undefined
-      ? ""
-      : truncateToWidth(segment, Math.max(10, Math.min(36, Math.floor(maxWidth / 2))), "…");
+  const halfWidth = Math.floor(maxWidth / 2);
+  const segmentWidth = Math.max(10, Math.min(36, halfWidth));
+  const segmentText = segment === undefined ? "" : truncateToWidth(segment, segmentWidth, "…");
   const segmentPart = segmentText === "" ? "" : fg(DIM, segmentText);
 
   const baseStr = cwdPart + sep + modelPart + (segmentPart ? sep + segmentPart : "");

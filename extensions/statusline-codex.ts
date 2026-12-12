@@ -23,11 +23,10 @@ async function buildRequest(
     return null;
   }
 
-  const authClaim = jwtClaim(auth.apiKey, "https://api.openai.com/auth");
-  const accountId =
-    isObject(authClaim) && typeof authClaim["chatgpt_account_id"] === "string"
-      ? authClaim["chatgpt_account_id"]
-      : undefined;
+  const accountId = stringField(
+    jwtClaim(auth.apiKey, "https://api.openai.com/auth"),
+    "chatgpt_account_id",
+  );
   if (accountId === undefined || accountId === "") {
     return null;
   }
@@ -76,8 +75,23 @@ interface RawRateLimit {
   secondaryWindow?: RawUsageWindow;
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
+type JsonValue = string | number | boolean | null | JsonValue[] | JsonObject;
+
+interface JsonObject {
+  [key: string]: JsonValue;
+}
+
+function isObject(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null;
+}
+
+/** Read a string field from a JSON object, or undefined when absent/wrong type. */
+function stringField(value: JsonValue | undefined, key: string): string | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return undefined;
+  }
+  const field = value[key];
+  return typeof field === "string" ? field : undefined;
 }
 
 /** Pull a window's used percent and reset time, tolerating either naming convention. */
@@ -115,7 +129,7 @@ function normalize(json: unknown): UsageWindow[] | null {
   return windows.length > 0 ? windows : null;
 }
 
-function jwtClaim(token: string, claim: string): unknown {
+function jwtClaim(token: string, claim: string): JsonValue | undefined {
   try {
     const parts = token.split(".");
     if (parts.length !== 3) {

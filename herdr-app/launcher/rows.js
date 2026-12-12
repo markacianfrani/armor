@@ -15,7 +15,7 @@ export const RECENT_MAX = 8;
 // while you were elsewhere. A small score boost, so it only breaks near-ties when
 // you're searching, and its own group when you aren't.
 const ATTENTION = { blocked: 40, done: 20 };
-const ORDER = { blocked: 0, done: 1 };   // the ones asking first
+const ORDER = { blocked: 0, done: 1 }; // the ones asking first
 
 export const waiting = (item) => item.kind === "agent" && item.priority > 0;
 
@@ -49,7 +49,7 @@ export const ACTIONS = [
 
 const MODS = { cmd: "⌘", shift: "⇧", alt: "⌥", ctrl: "⌃" };
 const NAMES = {
-  enter: "ENTER",   // the ↵ glyph is missing from the UI font: it draws as nothing
+  enter: "ENTER", // the ↵ glyph is missing from the UI font: it draws as nothing
   escape: "esc",
   tab: "⇥",
   backspace: "⌫",
@@ -71,7 +71,9 @@ export function keyHint(keys, name, args) {
   // so showing it beside "Split down" would be a lie. Without args, any binding of
   // the command will do ("app.settings:look" still opens the settings).
   const all = (keys ?? []).filter((k) =>
-    exact ? k.action === name || k.action === exact : k.action === name || k.action.startsWith(`${name}:`),
+    exact
+      ? k.action === name || k.action === exact
+      : k.action === name || k.action.startsWith(`${name}:`),
   );
   const row = all.find((k) => k.action === (exact ?? name)) ?? all[0];
   if (!row) return "";
@@ -161,16 +163,25 @@ export function buildRows({ all, recents = [], query = "" }) {
     // just finished, each most recently changed first. Nothing is listed twice.
     const needs = all
       .filter(waiting)
-      .sort((a, b) => ORDER[a.data.status] - ORDER[b.data.status] || (b.data.seq ?? 0) - (a.data.seq ?? 0));
+      .sort(
+        (a, b) =>
+          ORDER[a.data.status] - ORDER[b.data.status] || (b.data.seq ?? 0) - (a.data.seq ?? 0),
+      );
     const shown = new Set(needs.map((i) => i.id));
-    addGroup("Waiting on you", needs.map((item) => ({ item, hits: [] })));
+    addGroup(
+      "Waiting on you",
+      needs.map((item) => ({ item, hits: [] })),
+    );
     // Recents can name things that are gone: a closed tab, a quit agent.
     const recent = recents
       .map((id) => byId.get(id))
       .filter((i) => i && !shown.has(i.id))
       .slice(0, RECENT_MAX);
     recent.forEach((i) => shown.add(i.id));
-    addGroup("Recent", recent.map((item) => ({ item, hits: [] })));
+    addGroup(
+      "Recent",
+      recent.map((item) => ({ item, hits: [] })),
+    );
     addGroup(
       "Spaces",
       all.filter((i) => i.kind === "space" && !shown.has(i.id)).map((item) => ({ item, hits: [] })),
@@ -178,13 +189,20 @@ export function buildRows({ all, recents = [], query = "" }) {
     return rows;
   }
   for (const g of GROUPS) {
-    const ranked = rank(q, all.filter((i) => i.group === g));
+    const ranked = rank(
+      q,
+      all.filter((i) => i.group === g),
+    );
     // Waiting agents keep their edge in a search: enough to win a near-tie, not
     // enough to outrank a much better match.
     ranked.sort(
-      (a, b) => b.score + (b.item.priority ?? 0) - (a.score + (a.item.priority ?? 0)) || a.order - b.order,
+      (a, b) =>
+        b.score + (b.item.priority ?? 0) - (a.score + (a.item.priority ?? 0)) || a.order - b.order,
     );
-    addGroup(g, ranked.map((r) => ({ item: r.item, hits: r.hits })));
+    addGroup(
+      g,
+      ranked.map((r) => ({ item: r.item, hits: r.hits })),
+    );
   }
   return rows;
 }
@@ -198,7 +216,9 @@ export const remembers = (item) => item.kind !== "action";
 export function touchRecents(recents = [], item, all) {
   if (!item || !remembers(item)) return recents;
   const alive = new Set((all ?? []).map((i) => i.id));
-  return [item.id, ...recents.filter((x) => x !== item.id)].filter((x) => alive.has(x)).slice(0, RECENT_MAX);
+  return [item.id, ...recents.filter((x) => x !== item.id)]
+    .filter((x) => alive.has(x))
+    .slice(0, RECENT_MAX);
 }
 
 /** Recents with anything that isn't a place dropped: the cleanup for a list that

@@ -6,7 +6,8 @@
 
 const SEP = " -_/.:,·|()[]";
 
-const boundary = (t, i) => i === 0 || SEP.includes(t[i - 1]) || (/[a-z]/.test(t[i - 1]) && /[A-Z]/.test(t[i]));
+const boundary = (t, i) =>
+  i === 0 || SEP.includes(t[i - 1]) || (/[a-z]/.test(t[i - 1]) && /[A-Z]/.test(t[i]));
 
 /** Match `query` against `text`. Returns { score, hits } or null when it doesn't match. */
 export function score(query, text) {
@@ -86,7 +87,8 @@ export function rank(query, items) {
     const inHint = item.hint ? score(query, item.hint) : null;
     let best = null;
     if (inName) best = { score: inName.score, hits: inName.hits };
-    if (inHint && (!best || inHint.score * 0.8 > best.score)) best = { score: inHint.score * 0.8, hits: [] };
+    if (inHint && (!best || inHint.score * 0.8 > best.score))
+      best = { score: inHint.score * 0.8, hits: [] };
     if (best) out.push({ item, score: best.score, hits: best.hits, order });
   });
   out.sort((a, b) => b.score - a.score || a.order - b.order);

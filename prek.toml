@@ -1,0 +1,26 @@
+# Pre-commit hooks. Install with `bun run prepare` (or `npx prek install`).
+# Scoped to extensions/ on purpose: that is the tree `lint` and `check` cover.
+# The other folders (herdr-app, skills/*, packages/oxlint-config/quality) are
+# separate projects or vendored code and are not linted by the root config.
+# Knip is deliberately absent: it is a whole-project check, not a staged-file one.
+
+[[repos]]
+repo = "local"
+
+[[repos.hooks]]
+id = "oxlint"
+name = "oxlint"
+language = "system"
+entry = "npx oxlint extensions/"
+files = "^extensions/"
+types_or = ["ts", "tsx", "javascript", "jsx"]
+pass_filenames = false
+
+[[repos.hooks]]
+id = "oxfmt"
+name = "oxfmt"
+language = "system"
+entry = "npx oxfmt --check extensions/"
+files = "^extensions/"
+types_or = ["ts", "tsx", "javascript", "jsx", "json"]
+pass_filenames = false

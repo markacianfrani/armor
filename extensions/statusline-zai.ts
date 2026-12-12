@@ -65,7 +65,13 @@ interface QuotaResponse {
   data?: { limits?: QuotaLimit[] };
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
+type JsonValue = string | number | boolean | null | JsonValue[] | JsonObject;
+
+interface JsonObject {
+  [key: string]: JsonValue;
+}
+
+function isObject(value: unknown): value is JsonObject {
   return typeof value === "object" && value !== null;
 }
 
@@ -136,10 +142,10 @@ function parseLimit(limit: QuotaLimit): UsageWindow | null {
   }
 
   const resetMs = limit.nextResetTime;
-  return {
-    usedPercent: pct,
-    ...(resetMs !== undefined ? { resetAt: Math.floor(resetMs / 1000) } : {}),
-  };
+  if (resetMs === undefined) {
+    return { usedPercent: pct };
+  }
+  return { resetAt: Math.floor(resetMs / 1000), usedPercent: pct };
 }
 
 function computeUsedPercent(limit: QuotaLimit): number | null {

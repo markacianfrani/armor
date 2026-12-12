@@ -52,7 +52,7 @@ import type {
 // Matches the whole <available_skills> block Pi renders into the system prompt,
 // from its leading "\n\nThe following skills…" header through </available_skills>.
 const SKILLS_SECTION_PATTERN =
-  /\n\nThe following skills provide specialized instructions for specific tasks\.[\s\S]*?<\/available_skills>/;
+  /\n\nThe following skills provide specialized instructions for specific tasks\.[\s\S]*?<\/available_skills>/u;
 
 async function replaceSkillsSection(
   systemPrompt: string,
@@ -97,8 +97,8 @@ function sourceInfoToSkill(command: CommandLike): SkillCommandInfo | null {
 }
 
 function stripFrontmatter(markdown: string): string {
-  const normalized = markdown.replace(/^\uFEFF/, "");
-  const match = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/.exec(normalized);
+  const normalized = markdown.replace(/^\uFEFF/u, "");
+  const match = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/u.exec(normalized);
   return match === null ? normalized : normalized.slice(match[0].length);
 }
 
@@ -116,9 +116,12 @@ async function readSkillBlock(skill: SkillCommandInfo): Promise<string> {
 
 const SKILLZ_SETTINGS_KEY = "skillz";
 
+interface SkillzSettings {
+  hidden?: string[];
+}
+
 interface PiSettingsDocument {
-  skillz?: { hidden?: string[]; [key: string]: unknown };
-  [key: string]: unknown;
+  skillz?: SkillzSettings;
 }
 
 function globalSettingsPath(): string {
@@ -161,9 +164,11 @@ async function writeHiddenSkills(hidden: Iterable<string>): Promise<void> {
   const path = globalSettingsPath();
   const doc = await readSettingsDocument(path);
 
-  const list = [
-    ...new Set([...hidden].map((name) => name.trim()).filter((name) => name.length > 0)),
-  ].toSorted();
+  const names = [...hidden].flatMap((name) => {
+    const trimmed = name.trim();
+    return trimmed.length > 0 ? [trimmed] : [];
+  });
+  const list = [...new Set(names)].toSorted();
 
   const settings = { ...doc[SKILLZ_SETTINGS_KEY] };
   if (list.length === 0) {
@@ -188,7 +193,7 @@ async function writeHiddenSkills(hidden: Iterable<string>): Promise<void> {
 // ending with a hyphen. A preceding non-word/non-slash character (or start of
 // string) avoids matching inside URLs or other slash tokens.
 const SKILL_INVOCATION_PATTERN =
-  /(^|[^\w/-])\/skill:([a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)(?=$|[^a-z0-9-])/g;
+  /(?<lead>^|[^\w/-])\/skill:(?<name>[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)(?=$|[^a-z0-9-])/gu;
 
 function getSkillsByName(pi: ExtensionAPI): Map<string, SkillCommandInfo> {
   const result = new Map<string, SkillCommandInfo>();
@@ -208,7 +213,7 @@ let skillEntriesCache: Map<string, { name: string; description: string }> | unde
 
 function findInvocations(text: string): { name: string }[] {
   const result: { name: string }[] = [];
-  const pattern = new RegExp(SKILL_INVOCATION_PATTERN.source, "g");
+  const pattern = new RegExp(SKILL_INVOCATION_PATTERN.source, "gu");
   for (const match of text.matchAll(pattern)) {
     result.push({ name: match[2] });
   }
@@ -216,7 +221,7 @@ function findInvocations(text: string): { name: string }[] {
 }
 
 function normalizeBlankLines(text: string): string {
-  return text.replaceAll(/\n{4,}/g, "\n\n\n").trim();
+  return text.replaceAll(/\n{4,}/gu, "\n\n\n").trim();
 }
 
 // Every loaded skill command, keyed by skill name. Used by both the inline
@@ -240,7 +245,7 @@ function loadedSkillEntries(pi: ExtensionAPI): Map<string, { name: string; descr
 // partial is optional so bare "/skill:" + Tab lists every loaded skill.
 // Vanilla Pi only autocompletes slash commands at the start of the prompt, so
 // without this there is no affordance for mid-prompt /skill: markers.
-const INLINE_SKILL_PREFIX_PATTERN = /(^|\W)\/skill:(?<partial>[a-z0-9][a-z0-9-]*)?$/;
+const INLINE_SKILL_PREFIX_PATTERN = /(?<lead>^|\W)\/skill:(?<partial>[a-z0-9][a-z0-9-]*)?$/u;
 
 function createSkillAutocompleteProvider(
   current: AutocompleteProvider,
@@ -285,13 +290,17 @@ function createSkillAutocompleteProvider(
       const skills = [...getSkills().values()].toSorted((left, right) =>
         left.name.localeCompare(right.name),
       );
-      const items: AutocompleteItem[] = skills
-        .filter((skill) => skill.name.startsWith(partial))
-        .map((skill) => ({
-          description: skill.description || undefined,
-          label: skill.name,
-          value: skill.name,
-        }));
+      const items: AutocompleteItem[] = skills.flatMap((skill) =>
+        skill.name.startsWith(partial)
+          ? [
+              {
+                description: skill.description || undefined,
+                label: skill.name,
+                value: skill.name,
+              },
+            ]
+          : [],
+      );
 
       return { items, prefix };
     },
@@ -663,7 +672,7 @@ function skillz(pi: ExtensionAPI) {
       return { action: "continue" };
     }
 
-    const expanded = event.text.replace(
+    const expanded = event.text.replaceAll(
       SKILL_INVOCATION_PATTERN,
       (fullMatch: string, prefix: string, name: string) => {
         const block = blocks.get(name);
