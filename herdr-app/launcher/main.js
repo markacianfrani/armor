@@ -29,6 +29,11 @@ import { buildRows, items, pruneRecents, remembers, touchRecents } from "./rows.
 
 const H_HEAD = 28;
 const H_ITEM = 36;
+// Each row and header carries the list's side padding itself. A row in a list
+// long enough to scroll is positioned absolutely, which ignores the parent's
+// padding; with the padding on the list instead, scrolling rows sat 6px left of
+// still ones, so the columns jumped the moment a search shortened the list.
+const PAD_ROW = 14;
 const RECENT_KEY = "launcher.recent";
 const TILE = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
 
@@ -319,7 +324,7 @@ export default class Launcher extends View {
     const row = (r) => {
       if (r.kind === "head") {
         return h_flex()
-          .px(8)
+          .px(PAD_ROW)
           .h(H_HEAD)
           .items_center()
           .text_size(10.5)
@@ -332,7 +337,7 @@ export default class Launcher extends View {
       return (
         h_flex()
           .id(`ln-${item.id}`)
-          .px(8)
+          .px(PAD_ROW)
           .h(H_ITEM)
           .gap(10)
           .items_center()
@@ -441,7 +446,6 @@ export default class Launcher extends View {
             .id("ln-list")
             .flex_1()
             .min_h(0)
-            .px(6)
             .overflow_hidden()
             .on_size_change((size, cx) => {
               this.listHeight = size.height;

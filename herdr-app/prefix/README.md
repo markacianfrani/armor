@@ -4,8 +4,6 @@ One Ctrl+Space, then one key. The old Herdr TUI prefix (`prefix = "ctrl+space"` 
 `~/.config/herdr/config.toml`), rebuilt as an app mod: Ctrl+Space opens a hint
 overlay, the next key acts.
 
-Personal setup, not Kin's. Extracted out of the `den` dotfiles
-(`home/.config/herdr-app/mods/prefix`) so it can be installed on its own.
 
 ## What you see
 

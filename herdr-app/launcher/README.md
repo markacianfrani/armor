@@ -4,7 +4,7 @@ One field, one list. ⌘K opens it, you type a few letters, ↵ goes there. Spac
 tabs, agents and the app's actions, grouped the way Slack groups channels, DMs
 and people — and whoever is waiting on you sits at the top, like an unread thread.
 
-Personal setup, not Kin's.
+Personal setup.
 
 ## What you see
 
@@ -21,7 +21,7 @@ A card in the middle of the window, dimming what's behind it:
 │  #  fix login                          api               │
 │  SPACES                                                  │
 │  P  parkinglot                                           │
-│  C  coco                               main              │
+│  C  docs                               main              │
 ├──────────────────────────────────────────────────────────┤
 │  ↑↓ move · ↵ open · esc close                          7 │
 └──────────────────────────────────────────────────────────┘
