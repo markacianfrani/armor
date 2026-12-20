@@ -1,6 +1,6 @@
 # launcher — Slack's ⌘K quick switcher, for the Herdr app
 
-One field, one list. ⌘K opens it, you type a few letters, ↵ goes there. Spaces,
+One field, one list. Ctrl+K opens it, you type a few letters, ↵ goes there. Spaces,
 tabs, agents and the app's actions, grouped the way Slack groups channels, DMs
 and people — and whoever is waiting on you sits at the top, like an unread thread.
 
@@ -38,7 +38,7 @@ A card in the middle of the window, dimming what's behind it:
 
 ## How it behaves
 
-- **⌘K** opens it; **⌘K** again closes it. It opens in normal mode, with the list
+- **Ctrl+K** opens it; **Ctrl+K** again closes it. It opens in normal mode, with the list
   holding the keyboard.
 - **j/k** (or **↑/↓**/**⌃N/⌃P**) move; the selection wraps. **gg**/**G** jump to
   the top/bottom, and **⌃D/⌃U** page. The wheel scrolls and drags the selection
@@ -57,27 +57,33 @@ A card in the middle of the window, dimming what's behind it:
 
 `mods/launcher`: `main.js` (state + paint), `rows.js` (what gets listed — pure),
 `fuzzy.js` (the matcher — pure), `mod.json` (`"place": "none"`, a 680×460 dialog),
-`keys.json` (`⌘K` → `mod.open:launcher`, and `mod:launcher` `⌘K` → `launcher.close`).
+`keys.json` (⌘K on macOS, Ctrl+K on Linux — see the per-OS keys files below) → `mod.open:launcher`, and `mod:launcher` `Ctrl+K`/`⌘K` → `launcher.close`.
 The root clips its own popover surface to a 12px radius so its edge doesn't fight
 the dialog frame's rounded corner.
+
+On Linux there is no Cmd key: `cmd-` maps to Super, which the window manager
+usually owns (Omarchy's Super+K opens its keybinding menu, for one). So the mod
+ships `keys.linux.json` binding Ctrl+K instead — `herdr-mods.sh` picks
+`keys.<os>.json` over `keys.json` when one matches `uname -s`, and the terminal
+section entry is what keeps readline from eating the chord.
 
 The two pure modules are tested without a running app:
 
 ```sh
-node --test test/     # 28 tests: scoring, grouping, recents, waiting-on-you, key hints
+node --test test/*.test.mjs     # 28 tests: scoring, grouping, recents, waiting-on-you, key hints
 ```
 
 ## Install
 
 ```sh
-./install.sh launcher          # from the repo root: copy, bind ⌘K, herdr-app check
-./install.sh launcher --force  # take ⌘K over if something else already has it
-./install.sh --remove launcher # unbind and delete
+./herdr-mods.sh launcher          # from the repo root: copy, bind the keys, herdr-app check
+./herdr-mods.sh launcher --force  # take the key over if something else already has it
+./herdr-mods.sh --remove launcher # unbind and delete
 ```
 
 ## Watch out
 
-- ⌘K is taken from the terminal: it no longer reaches a program that wanted it
+- Ctrl+K is taken from the terminal: it no longer reaches a program that wanted it
   (iTerm-style "clear", for one). Everything else is untouched.
 - Recents live in Herdr's shared state (`launcher.recent`), so they survive a
   restart and are shared by every window.
@@ -89,5 +95,5 @@ node --test test/     # 28 tests: scoring, grouping, recents, waiting-on-you, ke
 ## Done when
 
 `herdr-app check ~/.config/herdr-app/mods/launcher` exits 0, `herdr-app status`
-reports no errors, ⌘K opens the card, and a blocked agent shows up under
+reports no errors, Ctrl+K opens the card, and a blocked agent shows up under
 **Waiting on you**.

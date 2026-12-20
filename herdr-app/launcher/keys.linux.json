@@ -1,0 +1,11 @@
+{
+  "global": {
+    "ctrl-k": "mod.open:launcher"
+  },
+  "terminal": {
+    "ctrl-k": "mod.open:launcher"
+  },
+  "mod:launcher": {
+    "ctrl-k": "launcher.close"
+  }
+}

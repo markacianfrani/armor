@@ -41,6 +41,18 @@ KEYS="$HOME_DIR/keys.json"
 MARK=".personal-mods-source"   # written into installed copies, so we know which are ours
 TOOL="$HERE/scripts/keys.py"
 
+# A mod can override its keys per OS: keys.<os>.json next to keys.json. Herdr on
+# Linux has no Cmd key (cmd- maps to Super, which the window manager usually
+# owns), so a mod written for ⌘K can bind Ctrl+K there instead. Darwin keeps
+# the plain keys.json.
+OS="$(uname -s | tr '[:upper:]' '[:lower:]')"
+keys_file() {  # keys_file <mod>: the per-OS keys file, or none
+  local f="$HERE/$1/keys.$OS.json"
+  [ -f "$f" ] && { printf '%s\n' "$f"; return 0; }
+  [ -f "$HERE/$1/keys.json" ] && printf '%s\n' "$HERE/$1/keys.json"
+  return 0
+}
+
 die() { echo "$*" >&2; exit 1; }
 mods() { for d in "$HERE"/*/; do [ -f "$d/main.js" ] && basename "$d"; done; return 0; }
 # An installed copy is ours when the marker it carries names a source that was
@@ -65,16 +77,17 @@ copy() {  # copy <mod>: sync files in place, so the running app never sees the m
   local src="$HERE/$1" dest="$MODS/$1"
   mkdir -p "$dest"
   rsync -a --delete \
-    --exclude README.md --exclude preview.png --exclude keys.json --exclude place.json \
+    --exclude README.md --exclude preview.png --exclude keys.json --exclude 'keys.*.json' --exclude place.json \
     --exclude 'fuzzy.test.mjs' --exclude jsconfig.json --exclude '*.d.ts' --exclude .DS_Store \
     --exclude "$MARK" "$src/" "$dest/"
   echo "$src" > "$dest/$MARK"
 }
 
 bind() {   # bind <mod> [--force]
-  local m="$1" flag="${2:-}"
-  [ -f "$HERE/$m/keys.json" ] || { echo "  No keys."; return 0; }
-  python3 "$TOOL" merge "$HERE/$m/keys.json" "$HOME_DIR" $flag
+  local m="$1" flag="${2:-}" f
+  f="$(keys_file "$m")" || true
+  [ -n "$f" ] || { echo "  No keys."; return 0; }
+  python3 "$TOOL" merge "$f" "$HOME_DIR" $flag
   # Herdr reads keys.json again only when the file changes, and drops a binding
   # whose mod folder was missing at that moment. Touch it so both land now.
   touch "$KEYS"
@@ -147,7 +160,8 @@ case "$1" in
     need herdr-app python3
     [ -e "$MODS/$m" ] || die "$m isn't installed."
     owns "$m" || die "$MODS/$m wasn't installed from here. Not touching it."
-    [ -f "$HERE/$m/keys.json" ] && python3 "$TOOL" unmerge "$HERE/$m/keys.json" "$HOME_DIR"
+    f="$(keys_file "$m")"
+  [ -n "$f" ] && python3 "$TOOL" unmerge "$f" "$HOME_DIR"
     rm -rf "${MODS:?}/${m:?}"
     echo "Removed $m."
     exit 0 ;;

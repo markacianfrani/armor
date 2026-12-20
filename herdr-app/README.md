@@ -6,7 +6,7 @@ mod: its own `main.js`, `mod.json`, and (if it has keys) `keys.json`.
 
 | Mod                            | What it does                                                                                           | Keys         |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------ | ------------ |
-| [launcher](launcher/README.md) | Slack's ⌘K quick switcher: spaces, tabs, agents and actions, with whoever is waiting on you at the top | `⌘K`         |
+| [launcher](launcher/README.md) | Slack's ⌘K quick switcher: spaces, tabs, agents and actions, with whoever is waiting on you at the top | `Ctrl+K` (Linux) or `⌘K` (macOS) |
 | [prefix](prefix/README.md)     | The old Herdr TUI / tmux prefix: `Ctrl+Space`, then one key                                            | `Ctrl+Space` |
 
 ## How they get installed
@@ -38,5 +38,5 @@ bound to something else unless you pass `--force`. Both mods are
 The pure parts (matching, grouping, recents) run under Node, no app needed:
 
 ```sh
-node --test test/
+node --test test/*.test.mjs
 ```
